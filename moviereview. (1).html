@@ -1,0 +1,213 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineCritique</title>
+
+<style>
+:root{
+  --bg:#0b1220;
+  --card:#121a2b;
+  --muted:#1c2740;
+  --text:#e6eaf2;
+  --sub:#9aa4b2;
+  --accent:#f59e0b;
+  --border:#24304a;
+  --danger:#ef4444;
+}
+body{margin:0;font-family:Arial;background:var(--bg);color:var(--text)}
+.wrap{max-width:1000px;margin:auto;padding:15px}
+.card{background:var(--card);border:1px solid var(--border);
+      border-radius:14px;padding:16px;margin-bottom:20px}
+input,textarea,select,button{
+  background:var(--muted);
+  border:1px solid var(--border);
+  color:white;padding:8px;border-radius:8px
+}
+button{cursor:pointer}
+.primary{background:var(--accent);color:black;font-weight:bold}
+.danger{background:var(--danger)}
+.list{display:grid;gap:10px;margin-top:10px}
+.item{border:1px solid var(--border);padding:10px;border-radius:10px}
+.stars{color:var(--accent)}
+.badge{font-size:12px;border:1px solid var(--border);
+       border-radius:20px;padding:2px 8px;margin-left:6px}
+.meta{font-size:12px;color:var(--sub)}
+.empty{text-align:center;color:var(--sub);margin-top:10px}
+</style>
+</head>
+
+<body>
+
+<div class="wrap">
+
+<h1>CineCritique</h1>
+
+<!-- ADD REVIEW -->
+<div class="card">
+<h2>Add Review</h2>
+
+Movie Title<br>
+<input id="mTitle"><br><br>
+
+Year<br>
+<input id="mYear" type="number"><br><br>
+
+Rating<br>
+<select id="mRating">
+<option value="5">★★★★★</option>
+<option value="4">★★★★☆</option>
+<option value="3">★★★☆☆</option>
+<option value="2">★★☆☆☆</option>
+<option value="1">★☆☆☆☆</option>
+</select><br><br>
+
+Review<br>
+<textarea id="mText"></textarea><br><br>
+
+<button class="primary" id="addBtn">Add Review</button>
+<button id="clearBtn">Clear</button>
+
+</div>
+
+<!-- ALL REVIEWS -->
+<div class="card">
+
+<h2>All Reviews</h2>
+
+<input id="search" placeholder="Search title">
+
+<select id="sort">
+<option value="new">Newest</option>
+<option value="old">Oldest</option>
+<option value="high">Rating: High → Low</option>
+<option value="low">Rating: Low → High</option>
+</select>
+
+<!-- ⭐ NEW RATING FILTER -->
+<select id="filterRating">
+<option value="all">All Ratings</option>
+<option value="5">★★★★★ (5)</option>
+<option value="4">★★★★☆ (4)</option>
+<option value="3">★★★☆☆ (3)</option>
+<option value="2">★★☆☆☆ (2)</option>
+<option value="1">★☆☆☆☆ (1)</option>
+</select>
+
+<div id="list" class="list"></div>
+<div id="empty" class="empty">No reviews yet</div>
+
+</div>
+</div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+const stars = n => '★★★★★'.slice(0,n) + '☆☆☆☆☆'.slice(0,5-n);
+
+// Local storage
+const store = {
+  key:'movie-reviews',
+  load(){ return JSON.parse(localStorage.getItem(this.key)) || []; },
+  save(v){ localStorage.setItem(this.key, JSON.stringify(v)); }
+};
+
+let reviews = store.load();
+
+function addReview(){
+
+  const title = $('mTitle').value.trim();
+  if(!title) return alert("Enter title");
+
+  reviews.unshift({
+    id: crypto.randomUUID(),
+    title,
+    year: $('mYear').value,
+    rating: parseInt($('mRating').value),
+    text: $('mText').value,
+    ts: Date.now()
+  });
+
+  store.save(reviews);
+  clearForm();
+  render();
+}
+
+function clearForm(){
+  $('mTitle').value='';
+  $('mYear').value='';
+  $('mText').value='';
+}
+
+function del(id){
+  reviews = reviews.filter(r=>r.id!==id);
+  store.save(reviews);
+  render();
+}
+
+function getFiltered(){
+
+  const q = $('search').value.toLowerCase();
+  const ratingFilter = $('filterRating').value;
+  const s = $('sort').value;
+
+  // Search
+  let arr = reviews.filter(r =>
+    r.title.toLowerCase().includes(q)
+  );
+
+  // ⭐ Filter by rating
+  if(ratingFilter !== 'all'){
+    arr = arr.filter(r => r.rating == ratingFilter);
+  }
+
+  // ⭐ Sort
+  if(s === 'new') arr.sort((a,b)=> b.ts - a.ts);
+  if(s === 'old') arr.sort((a,b)=> a.ts - b.ts);
+  if(s === 'high') arr.sort((a,b)=> b.rating - a.rating);
+  if(s === 'low') arr.sort((a,b)=> a.rating - b.rating);
+
+  return arr;
+}
+
+function render(){
+
+  const arr = getFiltered();
+  const list = $('list');
+  list.innerHTML='';
+
+  $('empty').style.display = arr.length ? 'none':'block';
+
+  arr.forEach(r => {
+
+    const d = document.createElement('div');
+    d.className='item';
+
+    d.innerHTML = `
+      <b>${r.title}</b>
+      ${r.year ? `<span class="badge">${r.year}</span>`:''}
+      <div class="meta">
+        <span class="stars">${stars(r.rating)}</span>
+        • ${new Date(r.ts).toLocaleString()}
+      </div>
+      ${r.text ? `<div>${r.text}</div>`:''}
+      <button class="danger" onclick="del('${r.id}')">Delete</button>
+    `;
+
+    list.appendChild(d);
+  });
+}
+
+// Events
+$('addBtn').onclick = addReview;
+$('clearBtn').onclick = clearForm;
+$('search').oninput = render;
+$('sort').onchange = render;
+$('filterRating').onchange = render;
+
+render();
+
+</script>
+</body>
+</html>
